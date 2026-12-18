@@ -8,6 +8,7 @@ import './crm-squad.css'
 const TAGS = ['Portal Developer', 'LND Head', 'CRM Head', 'CRM Team', 'PDI Team', 'Warehousing Team', 'Logistics Team', 'Administrator', 'Operations', 'Other']
 const EMPTY = { name: '', tag: 'CRM Team', department: '', phone: '', email: '', location: '', notes: '', photoURL: '', photoPath: '' }
 const clean = value => String(value || '').trim()
+const memberOrder = member => Number.isFinite(Number(member.positionOrder)) && clean(member.positionOrder) !== '' ? Number(member.positionOrder) : Number.MAX_SAFE_INTEGER
 const initials = name => clean(name).split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('') || 'TM'
 
 function SquadCard({ member }) {
@@ -46,6 +47,9 @@ export default function CRMSquad({ adminMode = false }) {
   const [form, setForm] = useState(EMPTY)
   const [editing, setEditing] = useState(null)
   const [photo, setPhoto] = useState(null)
+  const [cropZoom, setCropZoom] = useState(1)
+  const [cropX, setCropX] = useState(50)
+  const [cropY, setCropY] = useState(50)
   const [saving, setSaving] = useState(false)
   const [progress, setProgress] = useState(0)
   const photoInput = useRef(null)
@@ -56,7 +60,7 @@ export default function CRMSquad({ adminMode = false }) {
     if (!db) { setError('Firebase is not configured.'); setLoading(false); return undefined }
     const stop = onSnapshot(collection(db, 'crmSquad'), snapshot => {
       const rows = snapshot.docs.map(item => ({ id: item.id, ...item.data() }))
-      rows.sort((a, b) => clean(a.name).localeCompare(clean(b.name)))
+      rows.sort((a, b) => memberOrder(a) - memberOrder(b) || clean(a.name).localeCompare(clean(b.name)))
       setMembers(rows); setLoading(false); setError('')
     }, err => { console.error('CRM Squad subscription failed:', err); setError(err.message || 'Unable to load CRM Squad.'); setLoading(false) })
     return stop
@@ -64,10 +68,10 @@ export default function CRMSquad({ adminMode = false }) {
 
   const visibleMembers = useMemo(() => members.filter(member => member.visible === true), [members])
   const shownMembers = adminMode && isAdmin ? members : visibleMembers
-  const resetForm = () => { setForm(EMPTY); setPhoto(null); setEditing(null); setProgress(0); if (photoInput.current) photoInput.current.value = '' }
+  const resetForm = () => { setForm(EMPTY); setPhoto(null); setCropZoom(1); setCropX(50); setCropY(50); setEditing(null); setProgress(0); if (photoInput.current) photoInput.current.value = '' }
 
   const startEdit = member => {
-    setEditing(member.id); setForm({ ...EMPTY, ...member }); setPhoto(null); setProgress(0)
+    setEditing(member.id); setForm({ ...EMPTY, ...member, positionOrder: member.positionOrder ?? '' }); setPhoto(null); setCropZoom(1); setCropX(50); setCropY(50); setProgress(0)
     if (photoInput.current) photoInput.current.value = ''
     setNotice(''); setError('')
   }
@@ -84,6 +88,22 @@ export default function CRMSquad({ adminMode = false }) {
     })
   })
 
+  const prepareCroppedPhoto = async file => {
+    if (!file) return null
+    const bitmap = await createImageBitmap(file)
+    const side = Math.min(bitmap.width, bitmap.height) / cropZoom
+    const maxX = bitmap.width - side, maxY = bitmap.height - side
+    const sx = Math.max(0, Math.min(maxX, maxX * cropX / 100))
+    const sy = Math.max(0, Math.min(maxY, maxY * cropY / 100))
+    const canvas = document.createElement('canvas'); canvas.width = 900; canvas.height = 900
+    const context = canvas.getContext('2d')
+    context.imageSmoothingEnabled = true; context.imageSmoothingQuality = 'high'
+    context.drawImage(bitmap, sx, sy, side, side, 0, 0, 900, 900); bitmap.close?.()
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .9))
+    if (!blob) throw new Error('Could not process the cropped photo.')
+    return new File([blob], `${file.name.replace(/\.[^.]+$/, '')}-cropped.jpg`, { type: 'image/jpeg' })
+  }
+
   const saveMember = async event => {
     event.preventDefault()
     if (!isAdmin || saving) return
@@ -92,10 +112,11 @@ export default function CRMSquad({ adminMode = false }) {
     setSaving(true); setError(''); setNotice('')
     let uploaded = null
     try {
-      if (photo) uploaded = await uploadPhoto(photo)
+      if (photo) uploaded = await uploadPhoto(await prepareCroppedPhoto(photo))
       const payload = {
         name: clean(form.name), tag: clean(form.tag) || 'CRM Team', department: clean(form.department),
         phone: clean(form.phone), email: clean(form.email), location: clean(form.location), notes: clean(form.notes),
+        positionOrder: clean(form.positionOrder) === '' ? null : Math.max(1, Math.floor(Number(form.positionOrder))),
         ...(uploaded || {}), updatedAt: serverTimestamp(), updatedBy: profile?.uid || ''
       }
       if (editing) await updateDoc(doc(db, 'crmSquad', editing), payload)
@@ -136,9 +157,12 @@ export default function CRMSquad({ adminMode = false }) {
     {adminMode && isAdmin && <section className="squad-admin-panel">
       <div className="squad-section-heading"><div><span className="squad-eyebrow">DIRECTORY MANAGEMENT</span><h3>{editing ? 'Edit team member' : 'Add team member'}</h3></div>{editing && <button type="button" className="squad-secondary" onClick={resetForm}>Cancel edit</button>}</div>
       <form className="squad-form" onSubmit={saveMember}>
-        <label className="squad-photo-field"><span className="squad-photo-preview">{photo ? <img src={photoPreview} alt="Selected preview"/> : form.photoURL ? <img src={form.photoURL} alt="Current team member"/> : <span>＋</span>}</span><span><b>Profile photograph</b><small>JPG, PNG or WEBP · Maximum 5 MB {editing ? '· Optional when editing' : ''}</small><input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={event => setPhoto(event.target.files?.[0] || null)} required={!editing}/></span></label>
+        <label className="squad-photo-field"><span className="squad-photo-preview">{photo ? <img src={photoPreview} alt="Selected preview"/> : form.photoURL ? <img src={form.photoURL} alt="Current team member"/> : <span>＋</span>}</span><span><b>Profile photograph</b><small>JPG, PNG or WEBP · Maximum 5 MB {editing ? '· Optional when editing' : ''}</small><input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={event => {setPhoto(event.target.files?.[0] || null);setCropZoom(1);setCropX(50);setCropY(50)}} required={!editing}/></span></label>
+        {photo && <div className="squad-crop-editor"><div className="squad-crop-preview"><img src={photoPreview} alt="Photo crop preview" style={{transform:`translate(${(50-cropX)*.45}%, ${(50-cropY)*.45}%) scale(${cropZoom})`}}/></div><div className="squad-crop-controls"><b>Adjust profile photo</b><small>Preview uses a centered square crop. Fine-tune zoom and framing before saving.</small><label>Zoom <input type="range" min="1" max="3" step="0.05" value={cropZoom} onChange={event=>setCropZoom(Number(event.target.value))}/></label><label>Horizontal position <input type="range" min="0" max="100" value={cropX} onChange={event=>setCropX(Number(event.target.value))}/></label><label>Vertical position <input type="range" min="0" max="100" value={cropY} onChange={event=>setCropY(Number(event.target.value))}/></label><button type="button" className="squad-secondary" onClick={()=>{setCropZoom(1);setCropX(50);setCropY(50)}}>Reset crop</button></div></div>}
         <label>Full name<input value={form.name} onChange={event => setForm(current => ({ ...current, name: event.target.value }))} placeholder="Enter full name" required maxLength={90}/></label>
-        <label>Working tag<select value={form.tag} onChange={event => setForm(current => ({ ...current, tag: event.target.value }))}>{TAGS.map(tag => <option key={tag}>{tag}</option>)}</select></label>
+        <label>Working tag<select value={TAGS.includes(form.tag) ? form.tag : 'Other'} onChange={event => setForm(current => ({ ...current, tag: event.target.value === 'Other' ? (TAGS.includes(current.tag) && current.tag !== 'Other' ? 'Other' : current.tag) : event.target.value }))}>{TAGS.map(tag => <option key={tag}>{tag}</option>)}</select></label>
+        {(form.tag === 'Other' || !TAGS.includes(form.tag)) && <label>Custom working tag<input value={form.tag === 'Other' ? '' : form.tag} onChange={event => setForm(current => ({ ...current, tag: event.target.value }))} placeholder="Enter custom role / designation" maxLength={70}/></label>}
+        <label>Roster position number<input type="number" min="1" step="1" value={form.positionOrder ?? ''} onChange={event => setForm(current => ({ ...current, positionOrder: event.target.value }))} placeholder="e.g. 1, 3, 4 (lower appears first)"/><small>Use any positive number. Gaps are allowed; smaller numbers appear earlier.</small></label>
         <label>Department / Team<input value={form.department} onChange={event => setForm(current => ({ ...current, department: event.target.value }))} placeholder="e.g. LND / Saidhara" maxLength={80}/></label>
         <label>Contact number<input type="tel" value={form.phone} onChange={event => setForm(current => ({ ...current, phone: event.target.value }))} placeholder="+91…" maxLength={25}/></label>
         <label>Email address<input type="email" value={form.email} onChange={event => setForm(current => ({ ...current, email: event.target.value }))} placeholder="name@company.com" maxLength={120}/></label>
