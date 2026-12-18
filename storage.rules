@@ -2,10 +2,18 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     function signedIn() { return request.auth != null; }
-    function isRole(name) { return signedIn() && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == name; }
+    function userDoc() { return firestore.get(/databases/(default)/documents/users/$(request.auth.uid)); }
+    function activeUser() { return signedIn() && userDoc().data.active != false && userDoc().data.blocked != true; }
+    function isRole(name) { return activeUser() && (userDoc().data.role == name || (name == 'admin' && (userDoc().data.role == 'Admin' || (userDoc().data.accessRoles is list && ('admin' in userDoc().data.accessRoles || 'Admin' in userDoc().data.accessRoles))))); }
+    function admin() { return isRole('admin'); }
     match /portal-maintenance/{fileName} {
       allow read: if true;
       allow write: if isRole('admin') && request.resource.size < 10 * 1024 * 1024 && request.resource.contentType.matches('image/.*');
+    }
+    match /crm-squad/{uid}/{fileName} {
+      allow read: if activeUser();
+      allow create, update: if admin() && request.resource.size <= 5 * 1024 * 1024 && request.resource.contentType.matches('image/(jpeg|png|webp)');
+      allow delete: if admin();
     }
     match /pdi/{ticketId}/{fileName} {
       allow read: if signedIn();
