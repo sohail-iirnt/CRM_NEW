@@ -49,6 +49,8 @@ export default function CRMSquad({ adminMode = false }) {
   const [saving, setSaving] = useState(false)
   const [progress, setProgress] = useState(0)
   const photoInput = useRef(null)
+  const photoPreview = useMemo(() => photo ? URL.createObjectURL(photo) : '', [photo])
+  useEffect(() => () => { if (photoPreview) URL.revokeObjectURL(photoPreview) }, [photoPreview])
 
   useEffect(() => {
     if (!db) { setError('Firebase is not configured.'); setLoading(false); return undefined }
@@ -134,7 +136,7 @@ export default function CRMSquad({ adminMode = false }) {
     {adminMode && isAdmin && <section className="squad-admin-panel">
       <div className="squad-section-heading"><div><span className="squad-eyebrow">DIRECTORY MANAGEMENT</span><h3>{editing ? 'Edit team member' : 'Add team member'}</h3></div>{editing && <button type="button" className="squad-secondary" onClick={resetForm}>Cancel edit</button>}</div>
       <form className="squad-form" onSubmit={saveMember}>
-        <label className="squad-photo-field"><span className="squad-photo-preview">{photo ? <img src={URL.createObjectURL(photo)} alt="Selected preview"/> : form.photoURL ? <img src={form.photoURL} alt="Current team member"/> : <span>＋</span>}</span><span><b>Profile photograph</b><small>JPG, PNG or WEBP · Maximum 5 MB {editing ? '· Optional when editing' : ''}</small><input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={event => setPhoto(event.target.files?.[0] || null)} required={!editing}/></span></label>
+        <label className="squad-photo-field"><span className="squad-photo-preview">{photo ? <img src={photoPreview} alt="Selected preview"/> : form.photoURL ? <img src={form.photoURL} alt="Current team member"/> : <span>＋</span>}</span><span><b>Profile photograph</b><small>JPG, PNG or WEBP · Maximum 5 MB {editing ? '· Optional when editing' : ''}</small><input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" onChange={event => setPhoto(event.target.files?.[0] || null)} required={!editing}/></span></label>
         <label>Full name<input value={form.name} onChange={event => setForm(current => ({ ...current, name: event.target.value }))} placeholder="Enter full name" required maxLength={90}/></label>
         <label>Working tag<select value={form.tag} onChange={event => setForm(current => ({ ...current, tag: event.target.value }))}>{TAGS.map(tag => <option key={tag}>{tag}</option>)}</select></label>
         <label>Department / Team<input value={form.department} onChange={event => setForm(current => ({ ...current, department: event.target.value }))} placeholder="e.g. LND / Saidhara" maxLength={80}/></label>
