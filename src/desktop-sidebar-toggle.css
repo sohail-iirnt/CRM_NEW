@@ -57,6 +57,13 @@
   }
 }
 
+@media (min-width: 901px) and (max-width: 1100px) {
+  .app-shell .sidebar:not(.desktop-sidebar-collapsed .sidebar) {
+    width: 245px;
+    flex-basis: 245px;
+  }
+}
+
 @media (max-width: 900px) {
   .topbar .mobile-nav-toggle {
     display: inline-flex;
