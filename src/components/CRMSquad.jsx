@@ -12,28 +12,25 @@ const memberOrder = member => Number.isFinite(Number(member.positionOrder)) && c
 const initials = name => clean(name).split(/\s+/).slice(0, 2).map(part => part[0]?.toUpperCase()).join('') || 'TM'
 
 function SquadCard({ member }) {
-  const [flipped, setFlipped] = useState(false)
-  return <article className={`squad-card ${flipped ? 'is-flipped' : ''}`}>
-    <button type="button" className="squad-card-flipper" onClick={() => setFlipped(value => !value)} aria-label={`${flipped ? 'Show photo' : 'Show contact details'} for ${member.name}`} aria-pressed={flipped}>
-      <span className="squad-card-inner">
-        <span className="squad-card-face squad-card-front">
-          <span className="squad-photo-wrap">{member.photoURL ? <img src={member.photoURL} alt={member.name} loading="lazy"/> : <span className="squad-photo-fallback">{initials(member.name)}</span>}<span className="squad-photo-glow"/></span>
-          <span className="squad-card-front-copy"><strong>{member.name}</strong><span className="squad-tag">{member.tag || 'CRM Team'}</span>{member.department && <small>{member.department}</small>}</span>
-          <span className="squad-flip-hint"><span>↻</span> Tap to view contact</span>
-        </span>
-        <span className="squad-card-face squad-card-back">
-          <span className="squad-back-orb">✦</span><span className="squad-back-eyebrow">TEAM CONTACT</span><strong>{member.name}</strong><span className="squad-back-tag">{member.tag || 'CRM Team'}</span>
-          <span className="squad-contact-list">
-            {member.phone && <span><small>PHONE</small><b>{member.phone}</b></span>}
-            {member.email && <span><small>EMAIL</small><b>{member.email}</b></span>}
-            {member.location && <span><small>LOCATION</small><b>{member.location}</b></span>}
-            {member.notes && <span><small>MORE</small><b>{member.notes}</b></span>}
-            {!member.phone && !member.email && !member.location && !member.notes && <span><small>CONTACT</small><b>Contact details not provided</b></span>}
-          </span>
-          <span className="squad-flip-hint"><span>↻</span> Tap to return</span>
-        </span>
+  return <article className="squad-card" tabIndex={0} aria-label={`CRM Squad profile for ${member.name}. Hover to reveal contact details.`}>
+    <span className="squad-card-inner">
+      <span className="squad-card-face squad-card-front">
+        <span className="squad-photo-wrap">{member.photoURL ? <img src={member.photoURL} alt={member.name} loading="lazy"/> : <span className="squad-photo-fallback">{initials(member.name)}</span>}<span className="squad-photo-glow"/></span>
+        <span className="squad-card-front-copy"><strong>{member.name}</strong><span className="squad-tag">{member.tag || 'CRM Team'}</span>{member.department && <small>{member.department}</small>}</span>
+        <span className="squad-flip-hint"><span>↻</span> Hover to view contact</span>
       </span>
-    </button>
+      <span className="squad-card-face squad-card-back">
+        <span className="squad-back-orb">✦</span><span className="squad-back-eyebrow">TEAM CONTACT</span><strong>{member.name}</strong><span className="squad-back-tag">{member.tag || 'CRM Team'}</span>
+        <span className="squad-contact-list">
+          {member.phone && <span><small>PHONE</small><b>{member.phone}</b></span>}
+          {member.email && <span><small>EMAIL</small><b>{member.email}</b></span>}
+          {member.location && <span><small>LOCATION</small><b>{member.location}</b></span>}
+          {member.notes && <span><small>MORE</small><b>{member.notes}</b></span>}
+          {!member.phone && !member.email && !member.location && !member.notes && <span><small>CONTACT</small><b>Contact details not provided</b></span>}
+        </span>
+        <span className="squad-flip-hint"><span>↻</span> Move away to return</span>
+      </span>
+    </span>
   </article>
 }
 
@@ -153,7 +150,7 @@ export default function CRMSquad({ adminMode = false }) {
   }
 
   return <section className={`crm-squad-page ${adminMode ? 'crm-squad-admin' : ''}`}>
-    <header className="squad-hero"><div><span className="squad-eyebrow">{adminMode ? 'ADMIN CONTROL • TEAM DIRECTORY' : 'PEOPLE BEHIND THE OPERATION'}</span><h2>{adminMode ? 'CRM Squad Manager' : 'Meet the CRM Squad'}</h2><p>{adminMode ? 'Create the team directory, maintain member details and control who is visible across the portal.' : 'The people powering CRM SAIDHARA. Tap any card to reveal their contact profile.'}</p></div><div className="squad-hero-stat"><strong>{adminMode && isAdmin ? members.length : visibleMembers.length}</strong><span>{adminMode && isAdmin ? 'TOTAL MEMBERS' : 'PUBLISHED MEMBERS'}</span></div></header>
+    <header className="squad-hero"><div><span className="squad-eyebrow">{adminMode ? 'ADMIN CONTROL • TEAM DIRECTORY' : 'PEOPLE BEHIND THE OPERATION'}</span><h2>{adminMode ? 'CRM Squad Manager' : 'Meet the CRM Squad'}</h2><p>{adminMode ? 'Create the team directory, maintain member details and control who is visible across the portal.' : 'The people powering CRM SAIDHARA. Hover over a card to reveal the member’s contact profile.'}</p></div><div className="squad-hero-stat"><strong>{adminMode && isAdmin ? members.length : visibleMembers.length}</strong><span>{adminMode && isAdmin ? 'TOTAL MEMBERS' : 'PUBLISHED MEMBERS'}</span></div></header>
     {adminMode && isAdmin && <section className="squad-admin-panel">
       <div className="squad-section-heading"><div><span className="squad-eyebrow">DIRECTORY MANAGEMENT</span><h3>{editing ? 'Edit team member' : 'Add team member'}</h3></div>{editing && <button type="button" className="squad-secondary" onClick={resetForm}>Cancel edit</button>}</div>
       <form className="squad-form" onSubmit={saveMember}>
