@@ -28,6 +28,7 @@ import './mobile-navigation.css'
 import './sidebar-scroll-fix.css'
 import './ticket-detail-layer-fix.css'
 import './mobile-navigation-hotfix.css'
+import './desktop-sidebar-toggle.css'
 
 const modules=[[MODULES.CRM,'CRM','Tickets','▦'],[MODULES.WAREHOUSE,'Warehousing','Operations','▤'],[MODULES.PDI,'PDI Inspection','Quality Control','◈'],[MODULES.LOGISTICS,'Logistics','Transport','➜']]
 const defaultPortal=profile=>{const norm=value=>String(value||'').trim().toLowerCase();const roles=Array.from(new Set([...(Array.isArray(profile?.accessRoles)?profile.accessRoles:[]),profile?.role,...(!profile?.role&&!(profile?.accessRoles||[]).length?[profile?.department]:[])].map(norm).filter(Boolean)));if(roles.includes(ROLES.ADMIN))return'/admin';const first=[ROLES.CRM,ROLES.WAREHOUSE,ROLES.PDI,ROLES.LOGISTICS].find(role=>roles.includes(role));return first?`/${first}`:'/no-access'}
