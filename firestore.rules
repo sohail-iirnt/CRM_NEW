@@ -15,6 +15,7 @@ service cloud.firestore {
     match /settings/{settingId} { allow read: if settingId == 'portalMaintenance' || signedIn(); allow write: if admin(); }
     match /portalNotices/{noticeId} { allow read: if true; allow create, update, delete: if admin(); }
     match /inspectors/{inspectorId} { allow read: if hasRole('pdi') || admin(); allow create, update, delete: if admin(); }
+    match /crmSquad/{memberId} { allow read: if activeUser(); allow create, update, delete: if admin(); }
     match /etaRules/{ruleId} { allow read: if activeUser(); allow create, update, delete: if admin(); }
     match /systemLogs/{logId} { allow read, create: if activeUser(); allow update, delete: if false; }
   }
