@@ -16,22 +16,60 @@ function SquadCard({ member }) {
     <span className="squad-card-inner">
       <span className="squad-card-face squad-card-front">
         <span className="squad-photo-wrap">{member.photoURL ? <img src={member.photoURL} alt={member.name} loading="lazy"/> : <span className="squad-photo-fallback">{initials(member.name)}</span>}<span className="squad-photo-glow"/></span>
-        <span className="squad-card-front-copy"><strong>{member.name}</strong><span className="squad-tag">{member.tag || 'CRM Team'}</span>{member.department && <small>{member.department}</small>}</span>
+        <span className="squad-card-front-copy"><strong>{member.name}</strong><span className="squad-tag">{member.tag || 'CRM Team'}</span>{member.department && <small>{member.department}</small>}{member.notes && <span className="squad-member-about">{member.notes}</span>}</span>
         <span className="squad-flip-hint"><span>↻</span> Hover to view contact</span>
       </span>
       <span className="squad-card-face squad-card-back">
-        <span className="squad-back-orb">✦</span><span className="squad-back-eyebrow">TEAM CONTACT</span><strong>{member.name}</strong><span className="squad-back-tag">{member.tag || 'CRM Team'}</span>
+        <span className="squad-back-orb">✦</span><span className="squad-back-eyebrow">TEAM PROFILE</span><strong>{member.name}</strong><span className="squad-back-tag">{member.tag || 'CRM Team'}</span>
         <span className="squad-contact-list">
+          {member.department && <span><small>DEPARTMENT</small><b>{member.department}</b></span>}
+          {member.notes && <span className="squad-contact-about"><small>ABOUT</small><b>{member.notes}</b></span>}
           {member.phone && <span><small>PHONE</small><b>{member.phone}</b></span>}
           {member.email && <span><small>EMAIL</small><b>{member.email}</b></span>}
           {member.location && <span><small>LOCATION</small><b>{member.location}</b></span>}
-          {member.notes && <span><small>MORE</small><b>{member.notes}</b></span>}
-          {!member.phone && !member.email && !member.location && !member.notes && <span><small>CONTACT</small><b>Contact details not provided</b></span>}
+          {!member.phone && !member.email && !member.location && !member.notes && !member.department && <span><small>PROFILE</small><b>More information will be added soon.</b></span>}
         </span>
         <span className="squad-flip-hint"><span>↻</span> Move away to return</span>
       </span>
     </span>
   </article>
+}
+
+function SquadIntroduction({ members, onClose }) {
+  const [activeIndex, setActiveIndex] = useState(-1)
+  const [paused, setPaused] = useState(false)
+  useEffect(() => {
+    if (paused) return undefined
+    const timer = window.setTimeout(() => {
+      setActiveIndex(current => current < members.length - 1 ? current + 1 : -1)
+      if (activeIndex >= members.length - 1) onClose()
+    }, activeIndex === -1 ? 2600 : 5200)
+    return () => window.clearTimeout(timer)
+  }, [activeIndex, paused, members.length, onClose])
+  const current = members[activeIndex]
+  const move = direction => setActiveIndex(index => Math.max(-1, Math.min(members.length - 1, index + direction)))
+  return <div className="squad-intro-overlay" role="dialog" aria-modal="true" aria-label="CRM Squad introduction">
+    <div className="squad-intro-backdrop"/><div className="squad-intro-stars" aria-hidden="true"/>
+    <button className="squad-intro-close" type="button" onClick={onClose} aria-label="Close introduction">×</button>
+    {activeIndex === -1 ? <div className="squad-intro-opening" key="opening">
+      <span className="squad-intro-kicker">PRESENTING THE PEOPLE BEHIND THE OPERATION</span>
+      <div className="squad-intro-emblem">CRM<span>✦</span></div>
+      <h2>THE SQUAD</h2><p>One team. Many strengths. One shared mission.</p>
+      <span className="squad-intro-line"/>
+      <small>CRM SAIDHARA • TEAM INTRODUCTION</small>
+    </div> : <div className="squad-intro-member" key={current.id}>
+      <div className="squad-intro-photo-frame">{current.photoURL ? <img src={current.photoURL} alt={current.name}/> : <span>{initials(current.name)}</span>}<i/></div>
+      <div className="squad-intro-copy"><span className="squad-intro-kicker">MEET THE TEAM • {String(activeIndex + 1).padStart(2,'0')} / {String(members.length).padStart(2,'0')}</span>
+        <h2>{current.name}</h2><span className="squad-intro-role">{current.tag || 'CRM Team'}</span>
+        {current.department && <p className="squad-intro-department">{current.department}</p>}
+        {current.notes && <p className="squad-intro-about">{current.notes}</p>}
+        <div className="squad-intro-details">{current.location && <span><small>LOCATION</small>{current.location}</span>}{current.phone && <span><small>CONTACT</small>{current.phone}</span>}{current.email && <span><small>EMAIL</small>{current.email}</span>}</div>
+      </div>
+    </div>}
+    <div className="squad-intro-footer"><div className="squad-intro-progress">{members.map((member,index)=><button key={member.id} type="button" aria-label={`Show ${member.name}`} className={index===activeIndex?'active':index<activeIndex?'done':''} onClick={()=>setActiveIndex(index)}/>)}</div>
+      <div className="squad-intro-controls"><button type="button" onClick={()=>move(-1)} disabled={activeIndex<=-1}>← Previous</button><button type="button" onClick={()=>setPaused(value=>!value)}>{paused?'▶ Resume':'Ⅱ Pause'}</button><button type="button" onClick={()=>activeIndex>=members.length-1?onClose():move(1)}>{activeIndex>=members.length-1?'Finish':'Next →'}</button></div>
+    </div>
+  </div>
 }
 
 export default function CRMSquad({ adminMode = false }) {
@@ -50,6 +88,7 @@ export default function CRMSquad({ adminMode = false }) {
   const [cropImageSize, setCropImageSize] = useState({ width: 0, height: 0 })
   const [saving, setSaving] = useState(false)
   const [progress, setProgress] = useState(0)
+  const [introOpen, setIntroOpen] = useState(false)
   const photoInput = useRef(null)
   const photoPreview = useMemo(() => photo ? URL.createObjectURL(photo) : '', [photo])
   useEffect(() => () => { if (photoPreview) URL.revokeObjectURL(photoPreview) }, [photoPreview])
@@ -151,7 +190,7 @@ export default function CRMSquad({ adminMode = false }) {
   }
 
   return <section className={`crm-squad-page ${adminMode ? 'crm-squad-admin' : ''}`}>
-    <header className="squad-hero"><div><span className="squad-eyebrow">{adminMode ? 'ADMIN CONTROL • TEAM DIRECTORY' : 'PEOPLE BEHIND THE OPERATION'}</span><h2>{adminMode ? 'CRM Squad Manager' : 'Meet the CRM Squad'}</h2><p>{adminMode ? 'Create the team directory, maintain member details and control who is visible across the portal.' : 'The people powering CRM SAIDHARA. Hover over a card to reveal the member’s contact profile.'}</p></div><div className="squad-hero-stat"><strong>{adminMode && isAdmin ? members.length : visibleMembers.length}</strong><span>{adminMode && isAdmin ? 'TOTAL MEMBERS' : 'PUBLISHED MEMBERS'}</span></div></header>
+    <header className="squad-hero"><div><span className="squad-eyebrow">{adminMode ? 'ADMIN CONTROL • TEAM DIRECTORY' : 'PEOPLE BEHIND THE OPERATION'}</span><h2>{adminMode ? 'CRM Squad Manager' : 'Meet the CRM Squad'}</h2><p>{adminMode ? 'Create the team directory, maintain member details and control who is visible across the portal.' : 'The people powering CRM SAIDHARA. Hover over a card to reveal the member’s contact profile.'}</p></div><div className="squad-hero-actions"><div className="squad-hero-stat"><strong>{adminMode && isAdmin ? members.length : visibleMembers.length}</strong><span>{adminMode && isAdmin ? 'TOTAL MEMBERS' : 'PUBLISHED MEMBERS'}</span></div>{visibleMembers.length > 0 && <button type="button" className="squad-introduce-button" onClick={()=>setIntroOpen(true)}><span>▶</span> Introduce Squad</button>}</div></header>
     {adminMode && isAdmin && <section className="squad-admin-panel">
       <div className="squad-section-heading"><div><span className="squad-eyebrow">DIRECTORY MANAGEMENT</span><h3>{editing ? 'Edit team member' : 'Add team member'}</h3></div>{editing && <button type="button" className="squad-secondary" onClick={resetForm}>Cancel edit</button>}</div>
       <form className="squad-form" onSubmit={saveMember}>
@@ -174,5 +213,6 @@ export default function CRMSquad({ adminMode = false }) {
     {error && <div className="squad-message error" role="alert">{error}</div>}
     {loading ? <div className="squad-empty">Loading CRM Squad…</div> : shownMembers.length ? <div className="squad-grid">{shownMembers.map(member => <div className="squad-member-wrap" key={member.id}><SquadCard member={member}/>{adminMode && isAdmin && <div className="squad-member-actions"><span className={member.visible ? 'squad-state published' : 'squad-state hidden'}>{member.visible ? 'VISIBLE TO PORTAL' : 'HIDDEN'}</span><button type="button" onClick={() => toggleVisibility(member)}>{member.visible ? 'Hide' : 'Show'}</button><button type="button" onClick={() => startEdit(member)}>Edit</button><button type="button" className="danger" onClick={() => removeMember(member)}>Remove</button></div>}</div>)}</div> : <div className="squad-empty"><span>✦</span><strong>{adminMode && isAdmin ? 'Your CRM Squad directory is ready' : 'The CRM Squad roster is being prepared'}</strong><p>{adminMode && isAdmin ? 'Add your first team member above. New members start hidden until you choose Show.' : 'No team members have been published yet.'}</p></div>}
     {adminMode && !isAdmin && <div className="squad-message error">Administrator permission is required to manage the CRM Squad.</div>}
+    {introOpen && visibleMembers.length > 0 && <SquadIntroduction members={visibleMembers} onClose={()=>setIntroOpen(false)}/>}
   </section>
 }
