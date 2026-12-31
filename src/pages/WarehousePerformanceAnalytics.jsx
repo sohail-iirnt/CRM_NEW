@@ -18,9 +18,9 @@ const stamp = value => {
 }
 const daysBetween = (start, end) => stamp(start) && stamp(end) ? Math.max(0, (stamp(end) - stamp(start)) / DAY) : null
 const dateLabel = value => stamp(value) ? new Date(stamp(value)).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
-const BUCKETS = ['0–2 days', '2–5 days', '5+ days']
-const COLORS = ['#16a085', '#e6a23c', '#d95d76']
-const bucketFor = days => days == null ? 'Missing dates' : days < 2 ? BUCKETS[0] : days < 5 ? BUCKETS[1] : BUCKETS[2]
+const BUCKETS = ['0–1 days', '1–2 days', '2–5 days', '5+ days']
+const COLORS = ['#16a085', '#4e83d8', '#e6a23c', '#d95d76']
+const bucketFor = days => days == null ? 'Missing dates' : days <= 1 ? BUCKETS[0] : days <= 2 ? BUCKETS[1] : days <= 5 ? BUCKETS[2] : BUCKETS[3]
 const firstStatusLog = (logs, ticketId, status) => logs.filter(log => log.ticketId === ticketId && (log.newStatus === status || log.status === status)).sort((a,b)=>stamp(a.createdAt)-stamp(b.createdAt))[0]
 const firstActionLog = (logs, ticketId, actions) => logs.filter(log => log.ticketId === ticketId && actions.includes(log.action)).sort((a,b)=>stamp(a.createdAt)-stamp(b.createdAt))[0]
 const firstValid = (...values) => values.find(value => stamp(value)) || null
@@ -34,7 +34,9 @@ function buildStage(ticket, logs) {
   const readyPdi = firstValid(readyPdiLog?.createdAt, ticket.readyForPdiAt, ticket.warehouse?.readyForPdiAt, warehouseLog?.createdAt, ticket.warehouseMovedAt, ticket.warehouseMovementDate)
   const readyDispatch = firstValid(readyDispatchLog?.createdAt, ticket.readyForDispatchAt, ticket.dispatch?.readyForDispatchAt, pdiLog?.createdAt, ticket.pdi?.completedAt, ticket.pdi?.inspectedAt)
   const eta = firstValid(ticket.logistics?.etaDate, ticket.logistics?.expectedEtaDate, ticket.etaDate, ticket.expectedEtaDate, ticket.expectedDeliveryDate)
-  return { ticket, dates:{assigned,readyPdi,readyDispatch,eta}, overall:daysBetween(assigned,eta), picking:daysBetween(assigned,readyPdi), pdi:daysBetween(readyPdi,readyDispatch), dispatch:daysBetween(readyDispatch,eta) }
+  const dispatchLog = firstActionLog(logs, ticket.id, ['dispatch_completed','dispatch_done','ticket_dispatched','vehicle_dispatched'])
+  const dispatchDone = firstValid(ticket.dispatch?.dispatchedAt, ticket.dispatchedDate, ticket.dispatchDate, ticket.dispatch?.dispatchDate, dispatchLog?.createdAt)
+  return { ticket, dates:{assigned,readyPdi,readyDispatch,dispatchDone,eta}, overall:daysBetween(assigned,dispatchDone), picking:daysBetween(assigned,readyPdi), pdi:daysBetween(readyPdi,readyDispatch), dispatch:daysBetween(readyDispatch,dispatchDone) }
 }
 
 function Chart({ title, subtitle, rows, metric, view, onSelect }) {
@@ -64,7 +66,7 @@ function Chart({ title, subtitle, rows, metric, view, onSelect }) {
 function TicketDetails({selection,onClose,onTicket}) {
   if(!selection)return null
   const {title,bucket,rows,excluded}=selection
-  return <div className="wpa-modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)onClose()}}><section className="wpa-ticket-modal" role="dialog" aria-modal="true" aria-labelledby="wpa-modal-title"><header><div><span className="wpa-eyebrow">TICKET DRILL-DOWN · {title}</span><h2 id="wpa-modal-title">{bucket}</h2><p>{rows.length} {rows.length===1?'ticket':'tickets'} {excluded?'missing one or more dates required for this stage':'in this aging bucket'}</p></div><button type="button" className="wpa-modal-close" onClick={onClose} aria-label="Close ticket details">×</button></header><div className="wpa-detail-table-wrap"><table><thead><tr><th>Ticket ID</th><th>Customer</th><th>Shed / Branch</th><th>Assigned</th><th>Ready for PDI</th><th>Ready for Dispatch</th><th>ETA</th><th>Duration</th></tr></thead><tbody>{rows.map(row=><tr key={row.ticket.id}><td><TicketLink ticket={row.ticket} onOpen={onTicket}/></td><td>{row.ticket.customerName||row.ticket.customer||'—'}</td><td>{[row.ticket.shed,row.ticket.destinationBranch].filter(Boolean).join(' / ')||'—'}</td><td>{dateLabel(row.dates.assigned)}</td><td>{dateLabel(row.dates.readyPdi)}</td><td>{dateLabel(row.dates.readyDispatch)}</td><td>{dateLabel(row.dates.eta)}</td><td>{row[selection.metric]==null?'Missing':`${row[selection.metric].toFixed(1)} days`}</td></tr>)}</tbody></table>{rows.length===0&&<div className="wpa-empty">No tickets in this selection.</div>}</div><footer><span>Data is limited to closed tickets.</span><button type="button" onClick={onClose}>Close details</button></footer></section></div>
+  return <div className="wpa-modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)onClose()}}><section className="wpa-ticket-modal" role="dialog" aria-modal="true" aria-labelledby="wpa-modal-title"><header><div><span className="wpa-eyebrow">TICKET DRILL-DOWN · {title}</span><h2 id="wpa-modal-title">{bucket}</h2><p>{rows.length} {rows.length===1?'ticket':'tickets'} {excluded?'missing one or more dates required for this stage':'in this aging bucket'}</p></div><button type="button" className="wpa-modal-close" onClick={onClose} aria-label="Close ticket details">×</button></header><div className="wpa-detail-table-wrap"><table><thead><tr><th>Ticket ID</th><th>Customer</th><th>Shed / Branch</th><th>Assigned</th><th>Ready for PDI</th><th>Ready for Dispatch</th><th>Dispatch Done</th><th>Duration</th></tr></thead><tbody>{rows.map(row=><tr key={row.ticket.id}><td><TicketLink ticket={row.ticket} onOpen={onTicket}/></td><td>{row.ticket.customerName||row.ticket.customer||'—'}</td><td>{[row.ticket.shed,row.ticket.destinationBranch].filter(Boolean).join(' / ')||'—'}</td><td>{dateLabel(row.dates.assigned)}</td><td>{dateLabel(row.dates.readyPdi)}</td><td>{dateLabel(row.dates.readyDispatch)}</td><td>{dateLabel(row.dates.dispatchDone)}</td><td>{row[selection.metric]==null?'Missing':`${row[selection.metric].toFixed(1)} days`}</td></tr>)}</tbody></table>{rows.length===0&&<div className="wpa-empty">No tickets in this selection.</div>}</div><footer><span>Data is limited to closed tickets.</span><button type="button" onClick={onClose}>Close details</button></footer></section></div>
 }
 
 export default function WarehousePerformanceAnalytics() {
@@ -79,23 +81,23 @@ export default function WarehousePerformanceAnalytics() {
   useEffect(()=>subscribeLogs(setLogs,err=>setError(err?.message||'Unable to load audit history.')),[])
   const closedRows=useMemo(()=>tickets.filter(ticket=>ticket.currentStatus===STATUSES.CLOSED).map(ticket=>buildStage(ticket,logs)).filter(row=>!search||[row.ticket.ticketId,row.ticket.customerName,row.ticket.shed,row.ticket.destinationBranch].join(' ').toLowerCase().includes(search.toLowerCase())),[tickets,logs,search])
   const exportCsv=()=>{
-    const header=['Ticket ID','Customer','Shed','Assigned Date','Ready for PDI','Ready for Dispatch','ETA','Overall Days','Picking Days','PDI Days','Dispatch Days']
-    const rows=closedRows.map(row=>[row.ticket.ticketId||row.ticket.id,row.ticket.customerName||'',row.ticket.shed||'',dateLabel(row.dates.assigned),dateLabel(row.dates.readyPdi),dateLabel(row.dates.readyDispatch),dateLabel(row.dates.eta),row.overall??'',row.picking??'',row.pdi??'',row.dispatch??''])
+    const header=['Ticket ID','Customer','Shed','Assigned Date','Ready for PDI','Ready for Dispatch','Dispatch Done Date','ETA','Overall Days','Picking Days','PDI Days','Dispatch Days']
+    const rows=closedRows.map(row=>[row.ticket.ticketId||row.ticket.id,row.ticket.customerName||'',row.ticket.shed||'',dateLabel(row.dates.assigned),dateLabel(row.dates.readyPdi),dateLabel(row.dates.readyDispatch),dateLabel(row.dates.dispatchDone),dateLabel(row.dates.eta),row.overall??'',row.picking??'',row.pdi??'',row.dispatch??''])
     const csv=[header,...rows].map(row=>row.map(value=>`"${String(value).replace(/"/g,'""')}"`).join(',')).join('\r\n')
     const url=URL.createObjectURL(new Blob(['\ufeff',csv],{type:'text/csv;charset=utf-8'}))
     const link=document.createElement('a');link.href=url;link.download='warehouse-performance-analytics.csv';link.click();URL.revokeObjectURL(url)
   }
   const metricCards=[
-    {key:'overall',title:'Overall Performance',subtitle:'Assigned Date → ETA · Complete closed-ticket turnaround',metric:'overall'},
+    {key:'overall',title:'Overall Performance',subtitle:'Assigned Date → Dispatch Done Date · Complete closed-ticket turnaround',metric:'overall'},
     {key:'picking',title:'Picking Performance',subtitle:'Assigned Date → Ready for PDI',metric:'picking'},
     {key:'pdi',title:'PDI Performance',subtitle:'Ready for PDI → Ready for Dispatch',metric:'pdi'},
-    {key:'dispatch',title:'Dispatch Performance',subtitle:'Ready for Dispatch → ETA',metric:'dispatch'},
+    {key:'dispatch',title:'Dispatch Performance',subtitle:'Ready for Dispatch → Dispatch Done Date',metric:'dispatch'},
   ]
   return <section className="page wpa-page">
     <div className="wpa-hero"><div><span className="wpa-eyebrow">CONTROL CENTER · OPERATIONS INTELLIGENCE</span><h1>Warehouse Performance Analytics</h1><p>Stage-wise turnaround analysis based exclusively on closed tickets.</p><div className="wpa-hero-stats"><strong>{closedRows.length}<small> closed tickets in view</small></strong><span>Live ticket and audit data</span></div></div><div className="wpa-hero-mark">◷</div></div>
     <div className="wpa-toolbar"><label><span>⌕</span><input value={search} onChange={event=>setSearch(event.target.value)} placeholder="Search ticket, customer, shed or branch…"/></label><div className="wpa-view-switch"><button className={view==='bar'?'active':''} onClick={()=>setView('bar')}>▥ Bar Chart</button><button className={view==='pie'?'active':''} onClick={()=>setView('pie')}>◔ Pie Chart</button><button className={view==='table'?'active':''} onClick={()=>setView('table')}>▤ Table</button></div><button className="wpa-export" onClick={exportCsv}>↓ Export CSV</button></div>
     {error&&<div className="notice">{error}</div>}
-    <div className="wpa-rule"><b>Calculation rule</b><span>Only tickets with status Closed are included. Aging buckets are 0 to under 2 days, 2 to under 5 days, and 5 days or more. Missing required stage dates are available through each chart’s excluded-ticket drill-down.</span></div>
+    <div className="wpa-rule"><b>Calculation rule</b><span>Only tickets with status Closed are included. Aging buckets: 0–1 days (≤1), 1–2 days (>1 to ≤2), 2–5 days (>2 to ≤5), and 5+ days (>5). Missing required stage dates are available through each chart’s excluded-ticket drill-down.</span></div>
     <div className="wpa-grid">{metricCards.map(card=><Chart key={card.key} title={card.title} subtitle={card.subtitle} rows={closedRows} metric={card.metric} view={view} onSelect={setSelection}/>)}</div>
     <div className="wpa-footnote">Closed tickets: {closedRows.length} · Other statuses are excluded. Select a bar, pie slice, legend count, or table bucket to inspect its tickets.</div>
     <TicketDetails selection={selection} onClose={()=>setSelection(null)} onTicket={setDetail}/>
