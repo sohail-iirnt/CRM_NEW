@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { STATUSES } from '../config.js'
 import { subscribeLogs, subscribeTickets } from '../services.js'
+import TicketDetail, { TicketLink } from '../components/TicketDetail.jsx'
 import './warehouse-performance.css'
 
 const DAY = 86400000
@@ -60,10 +61,10 @@ function Chart({ title, subtitle, rows, metric, view, onSelect }) {
   </section>
 }
 
-function TicketDetails({selection,onClose}) {
+function TicketDetails({selection,onClose,onTicket}) {
   if(!selection)return null
   const {title,bucket,rows,excluded}=selection
-  return <div className="wpa-modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)onClose()}}><section className="wpa-ticket-modal" role="dialog" aria-modal="true" aria-labelledby="wpa-modal-title"><header><div><span className="wpa-eyebrow">TICKET DRILL-DOWN · {title}</span><h2 id="wpa-modal-title">{bucket}</h2><p>{rows.length} {rows.length===1?'ticket':'tickets'} {excluded?'missing one or more dates required for this stage':'in this aging bucket'}</p></div><button type="button" className="wpa-modal-close" onClick={onClose} aria-label="Close ticket details">×</button></header><div className="wpa-detail-table-wrap"><table><thead><tr><th>Ticket ID</th><th>Customer</th><th>Shed / Branch</th><th>Assigned</th><th>Ready for PDI</th><th>Ready for Dispatch</th><th>ETA</th><th>Duration</th></tr></thead><tbody>{rows.map(row=><tr key={row.ticket.id}><td><b>{row.ticket.ticketId||row.ticket.id}</b></td><td>{row.ticket.customerName||row.ticket.customer||'—'}</td><td>{[row.ticket.shed,row.ticket.destinationBranch].filter(Boolean).join(' / ')||'—'}</td><td>{dateLabel(row.dates.assigned)}</td><td>{dateLabel(row.dates.readyPdi)}</td><td>{dateLabel(row.dates.readyDispatch)}</td><td>{dateLabel(row.dates.eta)}</td><td>{row[selection.metric]==null?'Missing':`${row[selection.metric].toFixed(1)} days`}</td></tr>)}</tbody></table>{rows.length===0&&<div className="wpa-empty">No tickets in this selection.</div>}</div><footer><span>Data is limited to closed tickets.</span><button type="button" onClick={onClose}>Close details</button></footer></section></div>
+  return <div className="wpa-modal-backdrop" role="presentation" onMouseDown={event=>{if(event.target===event.currentTarget)onClose()}}><section className="wpa-ticket-modal" role="dialog" aria-modal="true" aria-labelledby="wpa-modal-title"><header><div><span className="wpa-eyebrow">TICKET DRILL-DOWN · {title}</span><h2 id="wpa-modal-title">{bucket}</h2><p>{rows.length} {rows.length===1?'ticket':'tickets'} {excluded?'missing one or more dates required for this stage':'in this aging bucket'}</p></div><button type="button" className="wpa-modal-close" onClick={onClose} aria-label="Close ticket details">×</button></header><div className="wpa-detail-table-wrap"><table><thead><tr><th>Ticket ID</th><th>Customer</th><th>Shed / Branch</th><th>Assigned</th><th>Ready for PDI</th><th>Ready for Dispatch</th><th>ETA</th><th>Duration</th></tr></thead><tbody>{rows.map(row=><tr key={row.ticket.id}><td><TicketLink ticket={row.ticket} onOpen={onTicket}/></td><td>{row.ticket.customerName||row.ticket.customer||'—'}</td><td>{[row.ticket.shed,row.ticket.destinationBranch].filter(Boolean).join(' / ')||'—'}</td><td>{dateLabel(row.dates.assigned)}</td><td>{dateLabel(row.dates.readyPdi)}</td><td>{dateLabel(row.dates.readyDispatch)}</td><td>{dateLabel(row.dates.eta)}</td><td>{row[selection.metric]==null?'Missing':`${row[selection.metric].toFixed(1)} days`}</td></tr>)}</tbody></table>{rows.length===0&&<div className="wpa-empty">No tickets in this selection.</div>}</div><footer><span>Data is limited to closed tickets.</span><button type="button" onClick={onClose}>Close details</button></footer></section></div>
 }
 
 export default function WarehousePerformanceAnalytics() {
@@ -73,6 +74,7 @@ export default function WarehousePerformanceAnalytics() {
   const [search,setSearch]=useState('')
   const [error,setError]=useState('')
   const [selection,setSelection]=useState(null)
+  const [detail,setDetail]=useState(null)
   useEffect(()=>subscribeTickets(setTickets,err=>setError(err?.message||'Unable to load tickets.')),[])
   useEffect(()=>subscribeLogs(setLogs,err=>setError(err?.message||'Unable to load audit history.')),[])
   const closedRows=useMemo(()=>tickets.filter(ticket=>ticket.currentStatus===STATUSES.CLOSED).map(ticket=>buildStage(ticket,logs)).filter(row=>!search||[row.ticket.ticketId,row.ticket.customerName,row.ticket.shed,row.ticket.destinationBranch].join(' ').toLowerCase().includes(search.toLowerCase())),[tickets,logs,search])
@@ -96,6 +98,7 @@ export default function WarehousePerformanceAnalytics() {
     <div className="wpa-rule"><b>Calculation rule</b><span>Only tickets with status Closed are included. Aging buckets are 0 to under 2 days, 2 to under 5 days, and 5 days or more. Missing required stage dates are available through each chart’s excluded-ticket drill-down.</span></div>
     <div className="wpa-grid">{metricCards.map(card=><Chart key={card.key} title={card.title} subtitle={card.subtitle} rows={closedRows} metric={card.metric} view={view} onSelect={setSelection}/>)}</div>
     <div className="wpa-footnote">Closed tickets: {closedRows.length} · Other statuses are excluded. Select a bar, pie slice, legend count, or table bucket to inspect its tickets.</div>
-    <TicketDetails selection={selection} onClose={()=>setSelection(null)}/>
+    <TicketDetails selection={selection} onClose={()=>setSelection(null)} onTicket={setDetail}/>
+    <TicketDetail ticket={detail} onClose={()=>setDetail(null)}/>
   </section>
 }
