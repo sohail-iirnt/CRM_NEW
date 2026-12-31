@@ -22,8 +22,9 @@ const varianceBucket = days => days == null ? 'Missing dates' : days < 0 ? (days
 const VARIANCE_BUCKETS = ['Early · 5+ days','Early · 2–5 days','Early · 0–1 day','On time','Delayed · 0–1 day','Delayed · 1–2 days','Delayed · 2–5 days','Delayed · 5+ days']
 const COLORS = ['#239a84','#42ad9b','#70b9ae','#5a8bd8','#e0a43d','#e28b43','#d96a62','#c94d69']
 const branchName = ticket => String(ticket.destinationBranch || ticket.destination?.branch || ticket.destinationBranchName || ticket.destination?.branchName || ticket.destination || 'Unspecified branch').trim() || 'Unspecified branch'
-const buildTransitRow = ticket => {
-  const dispatchDone = firstValid(ticket.dispatch?.dispatchedAt, ticket.dispatchedDate, ticket.dispatchDate, ticket.dispatch?.dispatchDate)
+const buildTransitRow = (ticket, logs) => {
+  const dispatchLog = logs.filter(log=>log.ticketId===ticket.id&&['dispatch_completed','dispatch_done','ticket_dispatched','vehicle_dispatched'].includes(log.action)).sort((a,b)=>stamp(a.createdAt)-stamp(b.createdAt))[0]
+  const dispatchDone = firstValid(ticket.dispatch?.dispatchedAt, ticket.dispatchedDate, ticket.dispatchDate, ticket.dispatch?.dispatchDate, dispatchLog?.createdAt)
   const eta = firstValid(ticket.logistics?.etaDate, ticket.logistics?.expectedEtaDate, ticket.etaDate, ticket.expectedEtaDate, ticket.expectedDeliveryDate)
   const actual = firstValid(ticket.logistics?.actualBranchReportingDate, ticket.actualBranchReportingDate, ticket.branchReportingDate, ticket.actualReportingDate)
   const variance = dayDifference(eta, actual)
@@ -51,7 +52,7 @@ function Distribution({ title, subtitle, items, view, onPick, totalLabel }) {
   </section>
 }
 function TicketTable({ rows, onTicket }) {
-  return <div className="tpa-ticket-scroll"><table><thead><tr><th>Ticket ID</th><th>Destination branch</th><th>Dispatch done</th><th>ETA</th><th>Actual reporting</th><th>Variance vs ETA</th><th>Dispatch → report</th></tr></thead><tbody>{rows.map(row=><tr key={row.ticket.id}><td><TicketLink ticket={row.ticket} onOpen={onTicket}/></td><td>{row.branch}</td><td>{dateLabel(row.dispatchDone)}</td><td>{dateLabel(row.eta)}</td><td>{dateLabel(row.actual)}</td><td className={row.variance>0?'tpa-late':row.variance<0?'tpa-early':'tpa-ontime'}>{row.variance>0?'+'+row.variance:row.variance<0?row.variance:0} {Math.abs(row.variance)===1?'day':'days'}</td><td>{row.transitDays==null?'—':row.transitDays+' days'}</td></tr>)}</tbody></table>{!rows.length&&<div className="tpa-empty">No tickets in this selection.</div>}</div>
+  return <div className="tpa-ticket-scroll"><table><thead><tr><th>Ticket ID</th><th>Destination branch</th><th>Dispatch done</th><th>ETA</th><th>Actual reporting</th><th>Variance vs ETA</th><th>Dispatch → report</th></tr></thead><tbody>{rows.map(row=><tr key={row.ticket.id}><td><TicketLink ticket={row.ticket} onOpen={onTicket}/></td><td>{row.branch}</td><td>{dateLabel(row.dispatchDone)}</td><td>{dateLabel(row.eta)}</td><td>{dateLabel(row.actual)}</td><td className={row.variance>0?'tpa-late':row.variance<0?'tpa-early':'tpa-ontime'}>{row.variance==null?'Missing':row.variance>0?'+'+row.variance:row.variance<0?row.variance:0} {row.variance==null?'':Math.abs(row.variance)===1?'day':'days'}</td><td>{row.transitDays==null?'—':row.transitDays+' days'}</td></tr>)}</tbody></table>{!rows.length&&<div className="tpa-empty">No tickets in this selection.</div>}</div>
 }
 function Drilldown({ selection, onClose, onTicket }) {
   if (!selection) return null
@@ -68,7 +69,7 @@ export default function TransitPerformanceAnalytics() {
   const [error,setError]=useState('')
   useEffect(()=>subscribeTickets(setTickets,e=>setError(e?.message||'Unable to load tickets.')),[])
   useEffect(()=>subscribeLogs(setLogs,e=>setError(e?.message||'Unable to load audit history.')),[])
-  const rows=useMemo(()=>tickets.map(buildTransitRow).filter(row=>!search||[row.ticket.ticketId,row.ticket.customerName,row.branch,row.ticket.shed].join(' ').toLowerCase().includes(search.toLowerCase())),[tickets,search])
+  const rows=useMemo(()=>tickets.map(ticket=>buildTransitRow(ticket,logs)).filter(row=>!search||[row.ticket.ticketId,row.ticket.customerName,row.branch,row.ticket.shed].join(' ').toLowerCase().includes(search.toLowerCase())),[tickets,search])
   const reported=rows.filter(row=>row.dispatchDone&&row.eta&&row.actual&&row.variance!=null)
   const missing=rows.filter(row=>!row.dispatchDone||!row.eta||!row.actual)
   const early=reported.filter(row=>row.variance<0)
