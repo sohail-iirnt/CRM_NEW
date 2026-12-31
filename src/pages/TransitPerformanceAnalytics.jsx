@@ -18,8 +18,8 @@ const stamp = value => {
 const dateLabel = value => stamp(value) ? new Date(stamp(value)).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'
 const dayDifference = (start, end) => stamp(start) && stamp(end) ? Math.round((stamp(end) - stamp(start)) / DAY) : null
 const firstValid = (...values) => values.find(value => stamp(value)) || null
-const varianceBucket = days => days == null ? 'Missing dates' : days < 0 ? (days <= -5 ? 'Early · 5+ days' : days <= -2 ? 'Early · 2–5 days' : days === -1 ? 'Early · 0–1 day' : 'Early · 0–1 day') : days === 0 ? 'On time' : days <= 1 ? 'Delayed · 0–1 day' : days <= 2 ? 'Delayed · 1–2 days' : days <= 5 ? 'Delayed · 2–5 days' : 'Delayed · 5+ days'
-const VARIANCE_BUCKETS = ['Early · 5+ days','Early · 2–5 days','Early · 0–1 day','On time','Delayed · 0–1 day','Delayed · 1–2 days','Delayed · 2–5 days','Delayed · 5+ days']
+const varianceBucket = days => days == null ? 'Missing dates' : days < 0 ? (days <= -6 ? 'Early · 5+ days' : days <= -3 ? 'Early · 2–5 days' : days === -2 ? 'Early · 1–2 days' : 'Early · 0–1 day') : days === 0 ? 'On time' : days <= 1 ? 'Delayed · 0–1 day' : days <= 2 ? 'Delayed · 1–2 days' : days <= 5 ? 'Delayed · 2–5 days' : 'Delayed · 5+ days'
+const VARIANCE_BUCKETS = ['Early · 5+ days','Early · 5+ days','Early · 2–5 days','Early · 1–2 days','Early · 0–1 day','On time','Delayed · 0–1 day','Delayed · 1–2 days','Delayed · 2–5 days','Delayed · 5+ days']
 const COLORS = ['#239a84','#42ad9b','#70b9ae','#5a8bd8','#e0a43d','#e28b43','#d96a62','#c94d69']
 const branchName = ticket => String(ticket.destinationBranch || ticket.destination?.branch || ticket.destinationBranchName || ticket.destination?.branchName || ticket.destination || 'Unspecified branch').trim() || 'Unspecified branch'
 const buildTransitRow = (ticket, logs) => {
