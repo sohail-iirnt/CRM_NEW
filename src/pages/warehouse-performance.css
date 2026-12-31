@@ -22,3 +22,20 @@
 .wpa-bar-row>span:first-child{font-size:10px;line-height:1.25}
 .wpa-bar-row .wpa-bucket-action{min-width:26px;padding:3px 5px}
 @media(max-width:600px){.wpa-bars{gap:11px;margin-top:17px}.wpa-bar-row{grid-template-columns:72px minmax(0,1fr) 24px 28px;gap:5px}.wpa-bar-track{height:9px}}
+
+/* Month selector and monthly throughput summary */
+.wpa-month-select{height:39px;min-width:155px;padding:0 12px;border:1px solid #dce4ee;border-radius:10px;background:#fff;color:#344761;font-size:11px;font-weight:750;cursor:pointer}
+.wpa-monthly-card{padding:21px;border:1px solid #e4eaf2;border-radius:18px;background:#fff;box-shadow:0 5px 18px #1c31540a}
+.wpa-monthly-card>header{display:flex;align-items:flex-start;justify-content:space-between;gap:15px}
+.wpa-monthly-card>header h2{margin:7px 0 5px;color:#1d2d45;font-size:18px}
+.wpa-monthly-card>header p{max-width:700px;margin:0;color:#7b879a;font-size:11px;line-height:1.5}
+.wpa-monthly-card>header>strong{padding:8px 10px;border-radius:9px;background:#eef3fa;color:#27466c;font-size:16px}
+.wpa-monthly-card>header>strong small{font-size:9px}
+.wpa-month-bars{display:flex;flex-direction:column;gap:12px;margin-top:19px}
+.wpa-month-bars>button{display:grid;grid-template-columns:115px minmax(40px,1fr) 35px 75px;align-items:center;gap:10px;padding:0;border:0;background:transparent;text-align:left;cursor:pointer}
+.wpa-month-bars>button>span{color:#5d6d84;font-size:11px;font-weight:750}
+.wpa-month-bars>button>i{height:12px;overflow:hidden;border-radius:20px;background:#edf1f6}
+.wpa-month-bars>button>i>b{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#416fbb,#19a18b)}
+.wpa-month-bars>button>strong{color:#26354e;text-align:right;font-size:12px}
+.wpa-month-bars>button>small{color:#8793a5;text-align:right;font-size:9px}
+@media(max-width:600px){.wpa-month-select{flex:1;min-width:130px}.wpa-monthly-card{padding:16px}.wpa-monthly-card>header{flex-direction:column}.wpa-month-bars>button{grid-template-columns:85px minmax(25px,1fr) 25px 58px;gap:6px}.wpa-month-bars>button>span{font-size:9px}}
