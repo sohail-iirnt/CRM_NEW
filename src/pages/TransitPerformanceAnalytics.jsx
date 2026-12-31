@@ -21,7 +21,10 @@ const firstValid = (...values) => values.find(value => stamp(value)) || null
 const varianceBucket = days => days == null ? 'Missing dates' : days < 0 ? (days <= -6 ? 'Early · 5+ days' : days <= -3 ? 'Early · 2–5 days' : days === -2 ? 'Early · 1–2 days' : 'Early · 0–1 day') : days === 0 ? 'On time' : days <= 1 ? 'Delayed · 0–1 day' : days <= 2 ? 'Delayed · 1–2 days' : days <= 5 ? 'Delayed · 2–5 days' : 'Delayed · 5+ days'
 const VARIANCE_BUCKETS = ['Early · 5+ days','Early · 2–5 days','Early · 1–2 days','Early · 0–1 day','On time','Delayed · 0–1 day','Delayed · 1–2 days','Delayed · 2–5 days','Delayed · 5+ days']
 const COLORS = ['#239a84','#42ad9b','#70b9ae','#5a8bd8','#e0a43d','#e28b43','#d96a62','#c94d69']
-const branchName = ticket => String(ticket.destinationBranch || ticket.destination?.branch || ticket.destinationBranchName || ticket.destination?.branchName || ticket.destination || 'Unspecified branch').trim() || 'Unspecified branch'
+const rawBranchName = ticket => String(ticket.destinationBranch || ticket.destination?.branch || ticket.destinationBranchName || ticket.destination?.branchName || ticket.destination || 'Unspecified branch').trim() || 'Unspecified branch'
+const normalizeBranch = value => String(value||'').normalize('NFKC').trim().replace(/[._-]+/g,' ').replace(/\\s+/g,' ').toLocaleUpperCase('en-IN')
+const displayBranch = value => normalizeBranch(value).toLocaleLowerCase('en-IN').replace(/(^|\\s)\\p{L}/gu,letter=>letter.toLocaleUpperCase('en-IN'))
+const branchName = ticket => displayBranch(rawBranchName(ticket))
 const buildTransitRow = (ticket, logs) => {
   const dispatchLog = logs.filter(log=>log.ticketId===ticket.id&&['dispatch_completed','dispatch_done','ticket_dispatched','vehicle_dispatched'].includes(log.action)).sort((a,b)=>stamp(a.createdAt)-stamp(b.createdAt))[0]
   const dispatchDone = firstValid(ticket.dispatch?.dispatchedAt, ticket.dispatchedDate, ticket.dispatchDate, ticket.dispatch?.dispatchDate, dispatchLog?.createdAt)
