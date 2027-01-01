@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { STATUS_LABELS, STATUSES } from '../config.js'
 import { subscribeLogs, subscribeTickets, updateTicket } from '../services.js'
 import { findEtaRule, subscribeEtaRules } from '../etaRules.js'
