@@ -17,3 +17,13 @@
 @keyframes logisticsModalFade{from{opacity:0}to{opacity:1}}
 @keyframes logisticsModalRise{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
 @media(max-width:560px){.logistics-modal-backdrop{padding:12px;align-items:end}.logistics-report-modal{padding:24px 19px 20px;border-radius:20px 20px 16px 16px;max-height:88vh}.logistics-report-actions{flex-direction:column-reverse}.logistics-report-actions button{width:100%}.logistics-modal-ticket{grid-template-columns:90px minmax(0,1fr)}}
+
+/* Logistics queue search */
+.logistics-search-wrap{display:flex;align-items:center;gap:10px;width:min(100%,420px);min-height:43px;margin:0 0 16px;padding:0 12px;border:1px solid var(--border,rgba(148,163,184,.24));border-radius:12px;background:var(--input-bg,rgba(148,163,184,.055));color:var(--text,inherit);transition:border-color .18s ease,box-shadow .18s ease}
+.logistics-search-wrap:focus-within{border-color:var(--accent,#6ea8fe);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent,#6ea8fe) 14%,transparent)}
+.logistics-search-wrap>span{font-size:22px;line-height:1;opacity:.62}
+.logistics-search-wrap input{flex:1;min-width:0;min-height:40px;padding:8px 0;border:0!important;outline:0!important;background:transparent!important;color:inherit!important;box-shadow:none!important;font:inherit;font-size:13px}
+.logistics-search-wrap input::placeholder{color:inherit;opacity:.48}
+.logistics-search-wrap>button{width:27px;height:27px;display:grid;place-items:center;border:0;border-radius:8px;background:rgba(148,163,184,.12);color:inherit;font-size:19px;cursor:pointer}
+.logistics-eta-page .card>.logistics-search-wrap{margin-top:2px}
+@media(max-width:650px){.logistics-search-wrap{width:100%;max-width:none}.logistics-search-wrap input{font-size:16px}}
